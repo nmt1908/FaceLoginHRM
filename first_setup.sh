@@ -67,16 +67,25 @@ echo ""
 echo "[*] BƯỚC 2/3: Đang tự động thao tác cài đặt chứng chỉ SSL cho Chrome..."
 
 # Đẩy file chứng chỉ chuẩn CA vào thư mục Download của máy
+CERT_READY=false
 if [ -f "$CERT_DIR/gmo021_ca.crt" ]; then
-    adb -s "$DEVICE_ID" push "$CERT_DIR/gmo021_ca.crt" /sdcard/Download/ >/dev/null 2>&1 || true
+    adb -s "$DEVICE_ID" push "$CERT_DIR/gmo021_ca.crt" /sdcard/Download/ >/dev/null 2>&1
+    CERT_READY=true
+elif adb -s "$DEVICE_ID" shell "ls /sdcard/Download/gmo021_ca.crt" >/dev/null 2>&1; then
+    CERT_READY=true
 fi
 if [ -f "$CERT_DIR/server.crt" ]; then
     adb -s "$DEVICE_ID" push "$CERT_DIR/server.crt" /sdcard/Download/ >/dev/null 2>&1 || true
 fi
 
-# Chạy trình tự động dò tìm vị trí nút và chọn đúng file gmo021_ca.crt
-python3 "$SCRIPT_DIR/install_ca_cert.py" "$DEVICE_ID"
-echo "[OK] Đã hoàn tất cài đặt chứng chỉ CA cho Chrome!"
+if [ "$CERT_READY" = true ]; then
+    # Chạy trình tự động dò tìm vị trí nút và chọn đúng file gmo021_ca.crt
+    python3 "$SCRIPT_DIR/install_ca_cert.py" "$DEVICE_ID" "gmo021_ca.crt"
+    echo "[OK] Đã hoàn tất cài đặt chứng chỉ CA cho Chrome!"
+else
+    echo "[!] CẢNH BÁO: Không tìm thấy '$CERT_DIR/gmo021_ca.crt' (thư mục certificate/ đang bị .gitignore)."
+    echo "    -> Bỏ qua bước cài chứng chỉ CA. Hãy copy file gmo021_ca.crt vào '$CERT_DIR/' rồi chạy lại!"
+fi
 
 # 6. Đảm bảo New HRM Login, Chrome và Camera luôn BẬT & Cấp quyền Camera cho Chrome
 adb -s "$DEVICE_ID" shell "pm default-state --user 0 $PACKAGE_NAME" >/dev/null 2>&1 || true
