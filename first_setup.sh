@@ -24,8 +24,9 @@ if ! command -v adb &> /dev/null; then
 fi
 
 # 2. Tự động nhận diện thiết bị kết nối
-DEVICE_ID=$(adb get-serialno 2>/dev/null || true)
-if [ -z "$DEVICE_ID" ] || [ "$DEVICE_ID" = "unknown" ]; then
+if [ -n "$1" ]; then
+    DEVICE_ID="$1"
+else
     DEVICE_ID=$(adb devices | grep -w "device" | head -n 1 | awk '{print $1}')
 fi
 
@@ -77,15 +78,21 @@ fi
 python3 "$SCRIPT_DIR/install_ca_cert.py" "$DEVICE_ID"
 echo "[OK] Đã hoàn tất cài đặt chứng chỉ CA cho Chrome!"
 
-# 6. Đảm bảo New HRM Login và Chrome luôn BẬT
+# 6. Đảm bảo New HRM Login, Chrome và Camera luôn BẬT & Cấp quyền Camera cho Chrome
 adb -s "$DEVICE_ID" shell "pm default-state --user 0 $PACKAGE_NAME" >/dev/null 2>&1 || true
 adb -s "$DEVICE_ID" shell "pm enable $PACKAGE_NAME" >/dev/null 2>&1 || true
 adb -s "$DEVICE_ID" shell "pm default-state --user 0 com.android.chrome" >/dev/null 2>&1 || true
 adb -s "$DEVICE_ID" shell "pm enable com.android.chrome" >/dev/null 2>&1 || true
+adb -s "$DEVICE_ID" shell "pm enable com.sec.android.app.camera" >/dev/null 2>&1 || true
 
-# 7. Khóa danh sách 36 ứng dụng thừa (chỉ giữ HRM và Chrome)
+# Tự động cấp quyền Camera & Micro cho Chrome qua ADB
+adb -s "$DEVICE_ID" shell "pm grant com.android.chrome android.permission.CAMERA" >/dev/null 2>&1 || true
+adb -s "$DEVICE_ID" shell "pm grant com.android.chrome android.permission.RECORD_AUDIO" >/dev/null 2>&1 || true
+adb -s "$DEVICE_ID" shell "pm grant com.android.chrome android.permission.MODIFY_AUDIO_SETTINGS" >/dev/null 2>&1 || true
+
+# 7. Khóa danh sách các ứng dụng thừa (chỉ giữ HRM, Chrome và Camera hệ thống)
 echo ""
-echo "[*] BƯỚC 3/3: Đang tiến hành khóa 36 ứng dụng thừa..."
+echo "[*] BƯỚC 3/3: Đang tiến hành khóa các ứng dụng thừa..."
 
 PACKAGES=(
   "com.android.vending"
@@ -113,7 +120,6 @@ PACKAGES=(
   "com.samsung.android.voc"
   "com.samsung.ecomm.global.gbr"
   "com.samsung.sree"
-  "com.sec.android.app.camera"
   "com.sec.android.app.clockpackage"
   "com.sec.android.app.kidshome"
   "com.sec.android.app.myfiles"
